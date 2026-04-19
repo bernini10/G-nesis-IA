@@ -1,0 +1,4 @@
+nome,trades,trades_dia,win_rate,retorno_pct,profit_factor,sharpe,max_dd
+MTF_Divergencia_1h_15m,4789,2.19,62.0,889545.06,2.775,8.465,6.85
+MTF_Divergencia_30m_5m,16532,7.55,50.4,1834015.94,1.34,7.517,19.78
+MTF_Divergencia_1h_5m,18378,8.39,51.7,30743683.82,1.312,8.447,18.03

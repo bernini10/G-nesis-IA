@@ -1,0 +1,30 @@
+ESTRATÉGIA: GÊNESIS PRO (V6) - O TITÃ
+========================================
+Start                               2020-01-01 00:00:00
+End                                 2026-04-11 15:45:00
+Period                               2291 days 01:00:00
+Start Value                                       100.0
+End Value                                    8686.41877
+Total Return [%]                             8586.41877
+Benchmark Return [%]                         913.914632
+Max Gross Exposure [%]                            100.0
+Total Fees Paid                              4423.77961
+Max Drawdown [%]                              27.863471
+Max Drawdown Duration                 323 days 06:45:00
+Total Trades                                        922
+Total Closed Trades                                 922
+Total Open Trades                                     0
+Open Trade PnL                                      0.0
+Win Rate [%]                                  62.581345
+Best Trade [%]                                12.425776
+Worst Trade [%]                               -6.611357
+Avg Winning Trade [%]                          1.186429
+Avg Losing Trade [%]                          -0.659585
+Avg Winning Trade Duration    0 days 01:45:46.793760831
+Avg Losing Trade Duration     0 days 00:55:37.391304347
+Profit Factor                                  2.875746
+Expectancy                                     9.312819
+Sharpe Ratio                                   2.970851
+Calmar Ratio                                   3.719996
+Omega Ratio                                    1.211593
+Sortino Ratio                                  4.714191

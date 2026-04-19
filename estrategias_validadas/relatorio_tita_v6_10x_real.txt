@@ -1,0 +1,19 @@
+ESTRATÉGIA: GÊNESIS PRO (V6) - O TITÃ (REALISTA 40% @ 10X)
+========================================================
+Start                        2020-01-01 00:00:00
+End                          2026-04-11 15:45:00
+Period                        2291 days 01:00:00
+Total Return [%]                564732553.066266
+Annualized Return [%]                 1090.35856
+Annualized Volatility [%]              99.944651
+Max Drawdown [%]                        79.75476
+Max Drawdown Duration          327 days 20:00:00
+Sharpe Ratio                            2.970851
+Calmar Ratio                           13.671392
+Omega Ratio                             1.211593
+Sortino Ratio                           4.714191
+Skew                                   10.953234
+Kurtosis                             1922.626487
+Tail Ratio                                   inf
+Common Sense Ratio                           inf
+Value at Risk                                0.0
