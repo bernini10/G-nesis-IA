@@ -1,0 +1,736 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Gênesis IA{% endblock %}
+{% block content %}
+
+{% if request.query_params.get('success') %}
+<div class="mb-4 px-4 py-3 rounded-lg text-sm font-medium" style="background:#14532d;color:#86efac;border:1px solid #166534;">
+  ✓ {{ request.query_params.get('success') }}
+</div>
+{% endif %}
+
+{% if running and not bot_ativo %}
+<div id="banner-bot-parado" class="mb-4 px-4 py-4 rounded-lg font-semibold flex items-center gap-3" style="background:#450a0a;color:#fca5a5;border:2px solid #dc2626;">
+  <span style="font-size:1.4rem;">⚠️</span>
+  <div>
+    <div style="font-size:1rem;">BOT PAUSADO AUTOMATICAMENTE</div>
+    <div style="font-size:0.85rem;opacity:0.85;margin-top:2px;">
+      Motivo: <strong id="banner-motivo">{{ motivo_stop or 'Limite de drawdown diário atingido' }}</strong>
+      — Retomará automaticamente na meia-noite UTC.
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Header de status -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Dashboard</h1>
+    <p class="text-gray-500 text-sm">Bem-vindo, {{ user.name }}</p>
+  </div>
+  <div class="flex items-center gap-3">
+    {% if running %}
+      {% if not bot_ativo %}
+      <span class="flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold" style="background:#422006;color:#fde68a;border:1px solid #d97706;">
+        <span class="w-2 h-2 rounded-full inline-block" id="bot-dot" style="background:#facc15;box-shadow:0 0 6px #facc15;"></span>
+        <span id="bot-label">Bot pausado (DD)</span>
+      </span>
+      {% else %}
+      <span class="flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold pulse-green" style="background:#14532d;color:#86efac;">
+        <span class="w-2 h-2 rounded-full bg-green-400 inline-block" id="bot-dot"></span>
+        <span id="bot-label">Bot ativo</span>
+      </span>
+      {% endif %}
+      <form method="post" action="/settings/bot/stop">
+        <button type="submit" class="btn-danger text-sm py-2 px-4">⏹ Parar bot</button>
+      </form>
+    {% else %}
+      <span class="flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold" style="background:#1f2937;color:#64748b;">
+        <span class="w-2 h-2 rounded-full bg-gray-500 inline-block" id="bot-dot"></span>
+        <span id="bot-label">Bot parado</span>
+      </span>
+      <form method="post" action="/settings/bot/start">
+        <button type="submit" class="btn-success text-sm py-2 px-4">▶ Iniciar bot</button>
+      </form>
+    {% endif %}
+    <span class="text-xs text-gray-600" id="last-update-label">–</span>
+  </div>
+</div>
+
+<!-- Métricas principais -->
+<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
+  <div class="metric-card">
+    <div class="text-xs text-gray-500 mb-1">Preço BTC</div>
+    <div class="text-xl font-bold text-white" id="live-price">${{ '{:,.2f}'.format(state.get('preco',0)) }}</div>
+    <div class="text-xs mt-1" id="live-change24h" style="color:#64748b;">–</div>
+  </div>
+  <div class="metric-card">
+    <div class="text-xs text-gray-500 mb-1">Saldo USDT</div>
+    <div class="text-xl font-bold text-white" id="live-balance">${{ '{:,.4f}'.format(state.get('saldo',0)) }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="text-xs text-gray-500 mb-1">PnL Hoje</div>
+    <div class="text-xl font-bold {{ 'text-green-400' if metricas.pnl_hoje >= 0 else 'text-red-400' }}" id="live-pnl-day">
+      ${{ '{:+.4f}'.format(metricas.pnl_hoje) }}
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="text-xs text-gray-500 mb-1">PnL Mês</div>
+    <div class="text-xl font-bold {{ 'text-green-400' if metricas.pnl_mes >= 0 else 'text-red-400' }}" id="live-pnl-month">
+      ${{ '{:+.4f}'.format(metricas.pnl_mes) }}
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="text-xs text-gray-500 mb-1">Win Rate</div>
+    <div class="text-xl font-bold text-blue-400" id="live-wr">
+      {% if state.get('n_trades',0) > 0 %}{{ '{:.1f}'.format(state.get('n_wins',0)/state.get('n_trades',1)*100) }}%{% else %}{{ metricas.wr }}%{% endif %}
+    </div>
+    <div class="text-xs text-gray-600" id="live-trades-count">
+      {{ state.get('n_wins',0) }}/{{ state.get('n_trades',0) }} trades
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="text-xs text-gray-500 mb-1">Profit Factor</div>
+    <div class="text-xl font-bold {{ 'text-green-400' if metricas.pf >= 1 else 'text-red-400' }}" id="live-pf">{{ metricas.pf }}</div>
+  </div>
+</div>
+
+<!-- Posição + Física -->
+<div class="grid md:grid-cols-2 gap-4 mb-6">
+
+  <!-- Posição ativa — 100% dinâmica via JS -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-semibold text-gray-300">Posição Ativa</h2>
+      <span id="live-signal" class="text-sm font-bold px-3 py-1 rounded-full text-gray-400" style="background:#1f2937;">── NEUTRO</span>
+    </div>
+
+    <!-- Sem posição -->
+    <div id="pos-empty" class="flex flex-col items-center justify-center py-6 text-gray-600">
+      <span class="text-3xl mb-2">⏳</span>
+      <span class="text-sm">Sem posição aberta — aguardando sinal</span>
+      <span class="text-xs mt-1">Próxima vela: <span id="live-next" class="text-blue-400">{{ state.get('prox_vela','--').replace(' UTC','') }}</span></span>
+    </div>
+
+    <!-- Com posição (oculto até JS ativar) -->
+    <div id="pos-detail" style="display:none;" class="grid grid-cols-2 gap-3">
+      <div>
+        <span class="text-xs text-gray-500">Lado</span>
+        <div id="pos-side" class="font-bold text-green-400">–</div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Quantidade</span>
+        <div id="pos-qty" class="font-semibold">–</div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Preço entrada</span>
+        <div id="pos-entry" class="font-semibold font-mono">–</div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Preço mark</span>
+        <div id="pos-mark" class="font-semibold font-mono text-blue-300">–</div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">PnL aberto</span>
+        <div id="live-pos-pnl" class="font-bold text-xl text-green-400">–</div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Liquidação</span>
+        <div id="pos-liq" class="font-semibold font-mono text-red-400">–</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Física -->
+  <div class="card p-5">
+    <h2 class="font-semibold text-gray-300 mb-4">Física — Divergência de Fases</h2>
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <div>
+        <span class="text-xs text-gray-500">Vel 1h (macro)</span>
+        <div class="font-mono font-semibold {{ 'text-green-400' if state.get('vel_1h',0) > 0 else 'text-red-400' }}" id="live-vel1h">
+          {{ '{:+.8f}'.format(state.get('vel_1h',0)) }}
+        </div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Vel 15m (micro)</span>
+        <div class="font-mono font-semibold {{ 'text-green-400' if state.get('vel_15m',0) > 0 else 'text-red-400' }}" id="live-vel15m">
+          {{ '{:+.8f}'.format(state.get('vel_15m',0)) }}
+        </div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Acc 15m</span>
+        <div class="font-mono font-semibold {{ 'text-green-400' if state.get('acc_15m',0) > 0 else 'text-red-400' }}" id="live-acc">
+          {{ '{:+.8f}'.format(state.get('acc_15m',0)) }}
+        </div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">MA50 (1h)</span>
+        <div class="font-mono font-semibold text-blue-300" id="live-ma50">${{ '{:,.2f}'.format(state.get('ma50_1h',0)) }}</div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Última vela</span>
+        <div class="text-cyan-400 font-mono" id="live-last-candle">{{ state.get('ultima_vela','--') | replace(' UTC','') }}</div>
+      </div>
+      <div>
+        <span class="text-xs text-gray-500">Próxima vela</span>
+        <div class="text-cyan-400 font-mono" id="live-next-candle">{{ state.get('prox_vela','--') }}</div>
+      </div>
+    </div>
+    <div class="mt-3 pt-3 border-t border-gray-800 text-xs text-gray-500" id="live-status">{{ state.get('ultimo_status','--') }}</div>
+  </div>
+</div>
+
+<!-- Gráficos -->
+<div class="grid md:grid-cols-2 gap-4 mb-6">
+  <div class="card p-5">
+    <h2 class="font-semibold text-gray-300 mb-4">Curva de Equity</h2>
+    <canvas id="equityChart" height="120"></canvas>
+  </div>
+  <div class="card p-5">
+    <h2 class="font-semibold text-gray-300 mb-4">PnL por Dia</h2>
+    <canvas id="dailyChart" height="120"></canvas>
+  </div>
+</div>
+
+<!-- Métricas de risco -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <div class="metric-card text-center">
+    <div class="text-2xl font-black {{ 'text-green-400' if metricas.pnl_total >= 0 else 'text-red-400' }}" id="live-pnl-total">
+      ${{ '{:+.4f}'.format(metricas.pnl_total) }}
+    </div>
+    <div class="text-xs text-gray-500 mt-1">PnL Total Acumulado</div>
+  </div>
+  <div class="metric-card text-center">
+    <div class="text-2xl font-black text-white" id="live-total-trades">{{ metricas.total }}</div>
+    <div class="text-xs text-gray-500 mt-1">Total de Trades</div>
+  </div>
+  <div class="metric-card text-center">
+    <div class="text-2xl font-black text-red-400" id="live-max-dd">{{ metricas.max_dd }}%</div>
+    <div class="text-xs text-gray-500 mt-1">Max Drawdown</div>
+  </div>
+  <div class="metric-card text-center">
+    <div class="text-2xl font-black text-green-400" id="live-maior-win">${{ metricas.maior_win }}</div>
+    <div class="text-xs text-gray-500 mt-1">Maior Win</div>
+  </div>
+</div>
+
+<!-- Últimas operações (dinâmico) -->
+<div class="card">
+  <div class="flex items-center justify-between px-5 py-4 border-b border-gray-800">
+    <h2 class="font-semibold text-gray-300">Últimas Operações <span class="text-xs text-gray-600 font-normal ml-2" id="trades-source">–</span></h2>
+    <a href="/historico" class="text-sm text-blue-400 hover:underline">Ver todas →</a>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full table-dark">
+      <thead><tr>
+        <th>Data/Hora</th><th>Lado</th><th>Entrada</th><th>Saída</th><th>Qty</th><th>PnL</th><th>Resultado</th>
+      </tr></thead>
+      <tbody id="trades-body">
+        {% if ultimos_trades %}
+          {% for t in ultimos_trades %}
+          <tr>
+            <td class="text-gray-400 font-mono text-xs">{{ (t.ts + TZ_DISPLAY).strftime('%d/%m %H:%M') }}</td>
+            <td><span class="{% if t.side == 'LONG' %}badge-long{% else %}badge-short{% endif %}">{{ t.side }}</span></td>
+            <td class="font-mono">${{ '{:,.2f}'.format(t.entry_price) }}</td>
+            <td class="font-mono">${{ '{:,.2f}'.format(t.exit_price) }}</td>
+            <td class="text-gray-400 font-mono text-xs">{{ t.qty }}</td>
+            <td class="font-mono font-semibold {% if t.pnl >= 0 %}text-green-400{% else %}text-red-400{% endif %}">
+              ${{ '{:+.4f}'.format(t.pnl) }}
+            </td>
+            <td><span class="{% if t.result == 'WIN' %}badge-win{% else %}badge-loss{% endif %}">{{ t.result }}</span></td>
+          </tr>
+          {% endfor %}
+        {% else %}
+        <tr id="trades-empty-row">
+          <td colspan="7" class="py-12 text-center text-gray-600">
+            <div class="text-4xl mb-3">📊</div>
+            <div>Nenhum trade registrado ainda</div>
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// TIMEZONE — UTC-4 Toronto (display only)
+// ═══════════════════════════════════════════════════════
+const TZ_OFFSET_H = -4;
+
+// Converte valores iniciais do template (que chegam em UTC) para UTC-4
+document.addEventListener('DOMContentLoaded', () => {
+  ['live-last-candle','live-next-candle','live-next'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.textContent && el.textContent !== '--') {
+      el.textContent = utcTimeToLocal(el.textContent.trim());
+    }
+  });
+});
+
+function utcTimeToLocal(str) {
+  // "01:15:49" ou "01:30:00 UTC" → "21:15:49"
+  if (!str || str === '--') return str;
+  const clean = str.replace(' UTC', '').trim();
+  const parts  = clean.split(':');
+  if (parts.length < 2) return str;
+  let h = (parseInt(parts[0]) + TZ_OFFSET_H + 24) % 24;
+  return String(h).padStart(2,'0') + ':' + parts[1] + (parts[2] ? ':' + parts[2] : '');
+}
+
+function utcDateTimeToLocal(dateStr, timeStr) {
+  // "2026-04-20" + "01:00:51" → "19/04 21:00" (UTC-4)
+  try {
+    const dt  = new Date(dateStr + 'T' + timeStr.slice(0,8) + 'Z');
+    const adj = new Date(dt.getTime() + TZ_OFFSET_H * 3600000);
+    const d   = String(adj.getUTCDate()).padStart(2,'0');
+    const mo  = String(adj.getUTCMonth()+1).padStart(2,'0');
+    const hh  = String(adj.getUTCHours()).padStart(2,'0');
+    const mm  = String(adj.getUTCMinutes()).padStart(2,'0');
+    return `${d}/${mo} ${hh}:${mm}`;
+  } catch(e) { return dateStr + ' ' + timeStr; }
+}
+
+// ═══════════════════════════════════════════════════════
+// ESTADO GLOBAL
+// ═══════════════════════════════════════════════════════
+let _lastTradeCount  = -1;   // detecta novo trade fechado
+let _lastTradesRender = 0;   // throttle da tabela de trades (10s)
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+function $(id) { return document.getElementById(id); }
+
+function setEl(id, val) {
+  const el = $(id);
+  if (el && val !== undefined && val !== null) el.textContent = val;
+}
+
+function setColor(id, positive) {
+  const el = $(id);
+  if (!el) return;
+  el.classList.remove('text-green-400','text-red-400','text-gray-400');
+  el.classList.add(positive ? 'text-green-400' : 'text-red-400');
+}
+
+function fmtPrice(v) {
+  return '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function fmtPnl(v) {
+  const n = Number(v);
+  return (n >= 0 ? '+' : '') + '$' + n.toFixed(4);
+}
+
+// ═══════════════════════════════════════════════════════
+// WEBSOCKET — estado do bot (3s)
+// ═══════════════════════════════════════════════════════
+let _wsPrice = 0;
+let _wsState = {};
+
+function connectWS() {
+  const raw = document.cookie.split('; ').find(r => r.startsWith('access_token='));
+  const token = raw ? raw.split('=').slice(1).join('=') : null;
+  if (!token) return;
+
+  const ws = new WebSocket(`wss://liquidation-bot.app/ws/${token}`);
+  ws.onopen  = () => console.log('[WS] conectado');
+  ws.onclose = () => { console.log('[WS] desconectado — reconectando em 5s'); setTimeout(connectWS, 5000); };
+  ws.onerror = () => ws.close();
+
+  ws.onmessage = (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      _wsState = d;
+
+      // ── Preço (somente atualiza se ticker não fez antes ou for mais novo) ──
+      if (d.preco && d.preco > 0) {
+        _wsPrice = d.preco;
+        setEl('live-price', fmtPrice(d.preco));
+      }
+
+      // ── Saldo ─────────────────────────────────────────────────────────────
+      if (d.saldo !== undefined) {
+        setEl('live-balance', '$' + Number(d.saldo).toFixed(4));
+      }
+
+      // ── PnL dia/mês — só atualiza do WS se valor for não-zero
+      // (estado do bot reseta para 0 ao reiniciar; DB é a fonte autoritária)
+      if (d.pnl_dia !== undefined && d.pnl_dia !== 0) {
+        setEl('live-pnl-day', fmtPnl(d.pnl_dia));
+        setColor('live-pnl-day', d.pnl_dia >= 0);
+      }
+      if (d.pnl_mes !== undefined && d.pnl_mes !== 0) {
+        setEl('live-pnl-month', fmtPnl(d.pnl_mes));
+        setColor('live-pnl-month', d.pnl_mes >= 0);
+      }
+
+      // ── Win Rate (do estado) ───────────────────────────────────────────────
+      const nT = d.n_trades || 0;
+      const nW = d.n_wins   || 0;
+      if (nT > 0) {
+        const wr = (nW / nT * 100).toFixed(1);
+        setEl('live-wr', wr + '%');
+        setEl('live-trades-count', `${nW}/${nT} trades`);
+        setEl('live-total-trades', nT);
+      }
+
+      // ── Detectar novo trade → forçar refresh imediato das métricas ────────
+      if (_lastTradeCount >= 0 && nT > _lastTradeCount) {
+        console.log(`[trade] Novo trade detectado (${_lastTradeCount}→${nT}) — atualizando métricas`);
+        setTimeout(pollMetricas,   1500);  // aguarda DB persistir
+        setTimeout(loadCharts,     2000);
+        setTimeout(pollTradesDB,   1500);
+      }
+      if (nT > 0) _lastTradeCount = nT;
+
+      // ── Física ────────────────────────────────────────────────────────────
+      if (d.vel_1h !== undefined) {
+        setEl('live-vel1h', (d.vel_1h >= 0 ? '+' : '') + d.vel_1h.toFixed(8));
+        setColor('live-vel1h', d.vel_1h >= 0);
+      }
+      if (d.vel_15m !== undefined) {
+        setEl('live-vel15m', (d.vel_15m >= 0 ? '+' : '') + d.vel_15m.toFixed(8));
+        setColor('live-vel15m', d.vel_15m >= 0);
+      }
+      if (d.acc_15m !== undefined) {
+        setEl('live-acc', (d.acc_15m >= 0 ? '+' : '') + d.acc_15m.toFixed(8));
+        setColor('live-acc', d.acc_15m >= 0);
+      }
+      if (d.ma50_1h) setEl('live-ma50', fmtPrice(d.ma50_1h));
+      setEl('live-next',        utcTimeToLocal(d.prox_vela   || '--'));
+      setEl('live-next-candle', utcTimeToLocal(d.prox_vela   || '--'));
+      setEl('live-last-candle', utcTimeToLocal(d.ultima_vela || '--'));
+      setEl('live-status',      d.ultimo_status || '--');
+
+      // ── Sinal ──────────────────────────────────────────────────────────────
+      updateSignalBadge(d.sinal || 'NEUTRO');
+
+      // ── Posição (do estado do bot) ─────────────────────────────────────────
+      updatePositionFromState(d);
+
+      // ── Histórico (trades do estado) — throttle 10s ───────────────────────
+      if (d.historico && d.historico.length) {
+        const now = Date.now();
+        if (now - _lastTradesRender >= 10_000) {
+          renderTradesFromHistory(d.historico);
+          _lastTradesRender = now;
+        }
+      }
+
+      // ── Banner bot pausado (atualiza dinamicamente via WS) ───────────────────
+      const banner = document.getElementById('banner-bot-parado');
+      if (d.bot_ativo === false) {
+        if (!banner) {
+          const b = document.createElement('div');
+          b.id = 'banner-bot-parado';
+          b.style.cssText = 'margin-bottom:1rem;padding:.75rem 1rem;border-radius:.5rem;font-weight:600;display:flex;align-items:center;gap:.75rem;background:#450a0a;color:#fca5a5;border:2px solid #dc2626;';
+          b.innerHTML = `<span style="font-size:1.4rem">⚠️</span><div><div>BOT PAUSADO AUTOMATICAMENTE</div><div style="font-size:.85rem;opacity:.85;margin-top:2px;">Motivo: <strong id="banner-motivo">${d.motivo_stop || 'Limite de drawdown'}</strong> — Retomará na meia-noite UTC.</div></div>`;
+          document.querySelector('.block').prepend(b);
+        } else {
+          const m = document.getElementById('banner-motivo');
+          if (m && d.motivo_stop) m.textContent = d.motivo_stop;
+        }
+        // Indicador de status vira amarelo quando pausado por DD
+        const dot = document.getElementById('bot-dot');
+        const lbl = document.getElementById('bot-label');
+        if (dot) { dot.style.background = '#facc15'; dot.style.boxShadow = '0 0 6px #facc15'; }
+        if (lbl) lbl.textContent = 'Bot pausado (DD)';
+      } else if (d.bot_ativo === true && banner) {
+        banner.remove();
+      }
+
+      // ── Timestamp ─────────────────────────────────────────────────────────
+      const now = new Date();
+      setEl('last-update-label', 'atualizado ' + now.toLocaleTimeString('pt-BR'));
+
+    } catch(err) { console.error('[WS] parse error', err); }
+  };
+}
+
+// ── Sinal badge ────────────────────────────────────────
+function updateSignalBadge(sinal) {
+  const el = $('live-signal');
+  if (!el) return;
+  el.className = 'text-sm font-bold px-3 py-1 rounded-full';
+  if (sinal === 'LONG') {
+    el.style.background = '#14532d'; el.className += ' text-green-300';
+    el.textContent = '▲ LONG';
+  } else if (sinal === 'SHORT') {
+    el.style.background = '#450a0a'; el.className += ' text-red-300';
+    el.textContent = '▼ SHORT';
+  } else {
+    el.style.background = '#1f2937'; el.className += ' text-gray-400';
+    el.textContent = '── NEUTRO';
+  }
+}
+
+// ── Posição — atualiza card com dados do bot state ────
+function updatePositionFromState(d) {
+  const pos = d.posicao || 'NENHUMA';
+  showPosition(
+    pos !== 'NENHUMA',
+    pos,
+    d.pos_qty,
+    d.pos_preco_ent,
+    d.preco,       // mark price = preço atual
+    d.pos_pnl,
+    null           // liquidação só vem da exchange
+  );
+}
+
+// ── Posição — atualiza card com dados da exchange ─────
+function updatePositionFromExchange(positions) {
+  if (!positions || positions.length === 0) {
+    showPosition(false);
+    return;
+  }
+  const p = positions[0];
+  showPosition(true, p.side?.toUpperCase(), p.qty, p.entry, p.mark, p.pnl, p.liquidation);
+}
+
+function showPosition(hasPos, side, qty, entry, mark, pnl, liq) {
+  const empty  = $('pos-empty');
+  const detail = $('pos-detail');
+  if (!empty || !detail) return;
+
+  if (!hasPos) {
+    empty.style.display  = '';
+    detail.style.display = 'none';
+    return;
+  }
+
+  empty.style.display  = 'none';
+  detail.style.display = '';
+
+  const sideEl = $('pos-side');
+  if (sideEl) {
+    sideEl.textContent = side || '–';
+    sideEl.className = 'font-bold ' + (side === 'LONG' ? 'text-green-400' : 'text-red-400');
+  }
+
+  setEl('pos-qty',   qty   ? qty + ' BTC' : '–');
+  setEl('pos-entry', entry ? fmtPrice(entry) : '–');
+  setEl('pos-mark',  mark  ? fmtPrice(mark)  : '–');
+  setEl('pos-liq',   liq   ? fmtPrice(liq)   : '–');
+
+  if (pnl !== undefined && pnl !== null) {
+    setEl('live-pos-pnl', fmtPnl(pnl));
+    setColor('live-pos-pnl', pnl >= 0);
+    // pulsa quando PnL muda
+    const pnlEl = $('live-pos-pnl');
+    if (pnlEl) { pnlEl.style.opacity = '0.5'; setTimeout(() => pnlEl.style.opacity = '1', 200); }
+  }
+}
+
+// ── Trades — renderiza do historico do estado ────────
+function renderTradesFromHistory(historico) {
+  const tbody = $('trades-body');
+  if (!tbody || !historico.length) return;
+
+  $('trades-source') && ($('trades-source').textContent = '(ao vivo)');
+
+  tbody.innerHTML = historico.map(t => {
+    const side  = (t.lado || '').toUpperCase();
+    const res   = (t.resultado || '').toUpperCase();
+    const pnl   = Number(t.pnl || 0);
+    const dt    = t.data && t.ts ? utcDateTimeToLocal(t.data, t.ts) : ((t.data || '') + ' ' + (t.ts || ''));
+    return `<tr>
+      <td class="text-gray-400 font-mono text-xs">${dt}</td>
+      <td><span class="${side === 'LONG' ? 'badge-long' : 'badge-short'}">${side}</span></td>
+      <td class="font-mono">${t.ent ? fmtPrice(t.ent) : '–'}</td>
+      <td class="font-mono">${t.sai ? fmtPrice(t.sai) : '–'}</td>
+      <td class="text-gray-400 font-mono text-xs">–</td>
+      <td class="font-mono font-semibold ${pnl >= 0 ? 'text-green-400' : 'text-red-400'}">${fmtPnl(pnl)}</td>
+      <td><span class="${res === 'WIN' ? 'badge-win' : 'badge-loss'}">${res}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// POLLING — Ticker BTC (10s, público)
+// ═══════════════════════════════════════════════════════
+async function pollTicker() {
+  try {
+    const r = await fetch('/api/exchange/ticker');
+    const d = await r.json();
+    if (d.price && d.price > 0) {
+      setEl('live-price', fmtPrice(d.price));
+      _wsPrice = d.price;
+      if (d.change24h !== undefined) {
+        const ch = Number(d.change24h);
+        const el = $('live-change24h');
+        if (el) {
+          el.textContent = (ch >= 0 ? '▲ +' : '▼ ') + ch.toFixed(2) + '%';
+          el.style.color = ch >= 0 ? '#4ade80' : '#f87171';
+        }
+      }
+    }
+  } catch(e) { /* silencioso */ }
+}
+
+// ═══════════════════════════════════════════════════════
+// POLLING — Posição exchange (15s)
+// ═══════════════════════════════════════════════════════
+async function pollPosition() {
+  try {
+    const r = await fetch('/api/exchange/positions');
+    const d = await r.json();
+    if (!d.error) {
+      updatePositionFromExchange(d.positions || []);
+    }
+  } catch(e) { /* silencioso */ }
+}
+
+// ═══════════════════════════════════════════════════════
+// POLLING — Saldo exchange (30s)
+// ═══════════════════════════════════════════════════════
+async function pollBalance() {
+  try {
+    const r = await fetch('/api/exchange/balance');
+    const d = await r.json();
+    if (!d.error && d.total !== undefined) {
+      setEl('live-balance', '$' + Number(d.total).toFixed(4));
+    }
+  } catch(e) { /* silencioso */ }
+}
+
+// ═══════════════════════════════════════════════════════
+// POLLING — Métricas DB (60s)
+// ═══════════════════════════════════════════════════════
+async function pollMetricas() {
+  try {
+    const r = await fetch('/api/metricas');
+    const d = await r.json();
+    if (d.pf !== undefined) {
+      setEl('live-pf',        d.pf);
+      setColor('live-pf',     d.pf >= 1);
+      setEl('live-pnl-total', fmtPnl(d.pnl_total || 0));
+      setColor('live-pnl-total', (d.pnl_total || 0) >= 0);
+      setEl('live-maior-win', '$' + d.maior_win);
+
+      // PnL Mês do DB (state.pnl_dia já é atualizado pelo pollState)
+      if (d.pnl_mes !== undefined) {
+        setEl('live-pnl-month', fmtPnl(d.pnl_mes));
+        setColor('live-pnl-month', d.pnl_mes >= 0);
+      }
+
+      // Max Drawdown — mostra % do saldo e valor em $
+      const ddPct = d.max_dd_pct !== undefined ? d.max_dd_pct : (d.max_dd || 0);
+      const ddUsd = d.max_dd_usd !== undefined ? d.max_dd_usd : 0;
+      const ddEl  = $('live-max-dd');
+      if (ddEl) {
+        ddEl.textContent = ddPct.toFixed(2) + '%';
+        ddEl.title = `$${ddUsd.toFixed(4)} perda máx. sequencial`;
+      }
+
+      // WR e total do DB (mais preciso que o estado quando há discrepância)
+      setEl('live-wr',           d.wr + '%');
+      setEl('live-total-trades', d.total);
+      setEl('live-trades-count', d.wins + '/' + d.total + ' trades');
+    }
+  } catch(e) { /* silencioso */ }
+}
+
+// ═══════════════════════════════════════════════════════
+// POLLING — Trades recentes DB (30s, fallback)
+// ═══════════════════════════════════════════════════════
+async function pollTradesDB() {
+  // Só usa DB se o WS state não tiver historico ainda
+  if (_wsState.historico && _wsState.historico.length) return;
+  try {
+    const r = await fetch('/api/trades/recent?limit=15');
+    const d = await r.json();
+    if (d.trades && d.trades.length) {
+      const tbody = $('trades-body');
+      if (!tbody) return;
+      $('trades-source') && ($('trades-source').textContent = '(DB)');
+      tbody.innerHTML = d.trades.map(t => {
+        const pnl = Number(t.pnl || 0);
+        return `<tr>
+          <td class="text-gray-400 font-mono text-xs">${t.ts}</td>
+          <td><span class="${t.side === 'LONG' ? 'badge-long' : 'badge-short'}">${t.side}</span></td>
+          <td class="font-mono">${fmtPrice(t.entry)}</td>
+          <td class="font-mono">${fmtPrice(t.exit)}</td>
+          <td class="text-gray-400 font-mono text-xs">${Number(t.qty).toFixed(6)}</td>
+          <td class="font-mono font-semibold ${pnl >= 0 ? 'text-green-400' : 'text-red-400'}">${fmtPnl(pnl)}</td>
+          <td><span class="${t.result === 'WIN' ? 'badge-win' : 'badge-loss'}">${t.result}</span></td>
+        </tr>`;
+      }).join('');
+    }
+  } catch(e) { /* silencioso */ }
+}
+
+// ═══════════════════════════════════════════════════════
+// GRÁFICOS — carregados e recarregados a cada 2 min
+// ═══════════════════════════════════════════════════════
+let _equityChart = null, _dailyChart = null;
+
+const chartDefaults = {
+  responsive: true,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { ticks: { color:'#64748b', font:{size:10}, maxTicksLimit:8 }, grid: { color:'#1f2937' } },
+    y: { ticks: { color:'#64748b', font:{size:11} }, grid: { color:'#1f2937' } }
+  }
+};
+
+async function loadCharts() {
+  try {
+    const [eq, day] = await Promise.all([
+      fetch('/api/pnl_chart').then(r => r.json()),
+      fetch('/api/daily_chart').then(r => r.json()),
+    ]);
+
+    if (eq.labels?.length) {
+      if (_equityChart) _equityChart.destroy();
+      _equityChart = new Chart($('equityChart'), {
+        type:'line', data:{
+          labels: eq.labels,
+          datasets:[{ data:eq.values, borderColor:'#3b82f6',
+            backgroundColor:'rgba(59,130,246,.1)', fill:true, tension:.3,
+            pointRadius:0, borderWidth:2 }]
+        }, options: chartDefaults
+      });
+    }
+
+    if (day.labels?.length) {
+      if (_dailyChart) _dailyChart.destroy();
+      _dailyChart = new Chart($('dailyChart'), {
+        type:'bar', data:{
+          labels: day.labels,
+          datasets:[{ data:day.pnl, backgroundColor:day.colors, borderRadius:4 }]
+        }, options: chartDefaults
+      });
+    }
+  } catch(e) { /* silencioso */ }
+}
+
+// ═══════════════════════════════════════════════════════
+// INICIALIZAÇÃO
+// ═══════════════════════════════════════════════════════
+connectWS();
+
+// Ticker BTC: imediato e a cada 3s (preço ao vivo)
+pollTicker();
+setInterval(pollTicker, 3_000);
+
+// Posição: imediato e a cada 15s
+pollPosition();
+setInterval(pollPosition, 15_000);
+
+// Saldo: após 5s e a cada 30s (offset para não coincidir)
+setTimeout(() => { pollBalance(); setInterval(pollBalance, 30_000); }, 5_000);
+
+// Métricas DB: após 8s e a cada 60s
+setTimeout(() => { pollMetricas(); setInterval(pollMetricas, 60_000); }, 8_000);
+
+// Trades fallback: após 10s e a cada 30s
+setTimeout(() => { pollTradesDB(); setInterval(pollTradesDB, 30_000); }, 10_000);
+
+// Gráficos: imediato e a cada 120s
+loadCharts();
+setInterval(loadCharts, 120_000);
+</script>
+{% endblock %}

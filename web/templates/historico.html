@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Histórico — Gênesis IA{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold">Histórico de Operações</h1>
+  <span class="text-gray-500 text-sm" id="total-label">Buscando...</span>
+</div>
+
+<!-- Filtros de data -->
+<div class="card p-4 mb-4">
+  <div class="flex flex-wrap gap-3 items-end">
+    <div>
+      <label class="text-xs text-gray-500 block mb-1">De</label>
+      <input type="date" id="since" class="input-dark" style="width:160px;">
+    </div>
+    <div>
+      <label class="text-xs text-gray-500 block mb-1">Até</label>
+      <input type="date" id="until" class="input-dark" style="width:160px;">
+    </div>
+    <div>
+      <label class="text-xs text-gray-500 block mb-1">Símbolo</label>
+      <select id="symbol" class="input-dark" style="width:180px;">
+        <option value="BTC/USDT:USDT">BTC/USDT (Perp)</option>
+        <option value="ETH/USDT:USDT">ETH/USDT (Perp)</option>
+        <option value="SOL/USDT:USDT">SOL/USDT (Perp)</option>
+      </select>
+    </div>
+    <button onclick="buscarTrades()" class="btn-primary py-2 px-5 text-sm">Buscar</button>
+    <button onclick="exportarCSV()" class="px-5 py-2 rounded-lg border border-gray-700 text-gray-400 text-sm hover:bg-gray-800 transition">⬇ CSV</button>
+  </div>
+</div>
+
+<!-- Métricas resumo -->
+<div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6" id="metricas-box" style="display:none!important;">
+  <div class="metric-card text-center"><div class="text-xl font-black text-white" id="m-total">0</div><div class="text-xs text-gray-500">Trades</div></div>
+  <div class="metric-card text-center"><div class="text-xl font-black text-yellow-400" id="m-volume">$0</div><div class="text-xs text-gray-500">Volume Total</div></div>
+  <div class="metric-card text-center"><div class="text-xl font-black text-green-400" id="m-profit">$0</div><div class="text-xs text-gray-500">Profit Total</div></div>
+  <div class="metric-card text-center"><div class="text-xl font-black text-red-400" id="m-fee">$0</div><div class="text-xs text-gray-500">Taxas Total</div></div>
+  <div class="metric-card text-center"><div class="text-xl font-black text-blue-400" id="m-net">$0</div><div class="text-xs text-gray-500">Líquido (profit - taxa)</div></div>
+</div>
+
+<!-- Loading -->
+<div id="loading" class="card p-10 text-center text-gray-500" style="display:none;">
+  <div class="text-2xl mb-2">⏳</div>
+  <div>Buscando trades na exchange...</div>
+</div>
+
+<!-- Erro -->
+<div id="error-box" class="card p-5 text-red-400" style="display:none;"></div>
+
+<!-- Tabela -->
+<div class="card overflow-hidden" id="table-box" style="display:none;">
+  <div class="overflow-x-auto">
+    <table class="w-full table-dark" id="trades-table">
+      <thead><tr>
+        <th>Data/Hora</th>
+        <th>Símbolo</th>
+        <th>Lado</th>
+        <th>Trade Side</th>
+        <th>Preço</th>
+        <th>Qtd (BTC)</th>
+        <th>Volume (USDT)</th>
+        <th>Taxa</th>
+        <th>Profit</th>
+        <th>Maker/Taker</th>
+        <th>Trade ID</th>
+        <th>Order ID</th>
+      </tr></thead>
+      <tbody id="trades-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Vazio -->
+<div id="empty-box" class="card py-12 text-center text-gray-600" style="display:none;">
+  <div class="text-4xl mb-3">📊</div>
+  <div>Nenhum trade encontrado no período</div>
+  <div class="text-sm mt-1">Selecione um intervalo de datas e clique em Buscar</div>
+</div>
+
+<!-- Instrução inicial -->
+<div id="init-box" class="card py-12 text-center text-gray-600">
+  <div class="text-4xl mb-3">📅</div>
+  <div>Selecione o período e clique em Buscar</div>
+  <div class="text-sm mt-1">Os dados são buscados diretamente da exchange em tempo real</div>
+</div>
+
+<script>
+let _trades = [];
+
+// Preencher datas padrão: últimos 7 dias
+(function() {
+  const today = new Date();
+  const since = new Date(today);
+  since.setDate(since.getDate() - 7);
+  document.getElementById('since').value = since.toISOString().slice(0,10);
+  document.getElementById('until').value = today.toISOString().slice(0,10);
+})();
+
+function show(id) {
+  ['loading','error-box','table-box','empty-box','init-box'].forEach(i => {
+    document.getElementById(i).style.display = 'none';
+  });
+  if (id) document.getElementById(id).style.display = '';
+}
+
+async function buscarTrades() {
+  const since  = document.getElementById('since').value;
+  const until  = document.getElementById('until').value;
+  const symbol = document.getElementById('symbol').value;
+  show('loading');
+  document.getElementById('metricas-box').style.display = 'none';
+  document.getElementById('total-label').textContent = 'Buscando...';
+  try {
+    const params = new URLSearchParams({symbol});
+    if (since) params.set('since', since);
+    if (until) params.set('until', until);
+    const r = await fetch('/api/exchange/trade_history?' + params.toString());
+    const d = await r.json();
+    if (d.error) {
+      document.getElementById('error-box').textContent = '⚠ ' + d.error;
+      show('error-box');
+      document.getElementById('total-label').textContent = 'Erro';
+      return;
+    }
+    _trades = d.trades || [];
+    renderTable(_trades);
+  } catch(e) {
+    document.getElementById('error-box').textContent = '⚠ Erro de rede: ' + e.message;
+    show('error-box');
+    document.getElementById('total-label').textContent = 'Erro';
+  }
+}
+
+function renderTable(trades) {
+  if (!trades.length) {
+    show('empty-box');
+    document.getElementById('total-label').textContent = '0 trades';
+    return;
+  }
+  // Métricas
+  const totalVol   = trades.reduce((s,t) => s + t.cost, 0);
+  const totalFee   = trades.reduce((s,t) => s + t.fee, 0);
+  const totalProfit= trades.reduce((s,t) => s + t.profit, 0);
+  const net        = totalProfit - totalFee;
+  document.getElementById('m-total').textContent  = trades.length;
+  document.getElementById('m-volume').textContent = '$' + totalVol.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  document.getElementById('m-profit').textContent = (totalProfit >= 0 ? '+' : '') + '$' + totalProfit.toFixed(4);
+  document.getElementById('m-fee').textContent    = '-$' + totalFee.toFixed(4);
+  document.getElementById('m-net').textContent    = (net >= 0 ? '+' : '') + '$' + net.toFixed(4);
+  document.getElementById('m-profit').className  = 'text-xl font-black ' + (totalProfit >= 0 ? 'text-green-400' : 'text-red-400');
+  document.getElementById('m-net').className     = 'text-xl font-black ' + (net >= 0 ? 'text-green-400' : 'text-red-400');
+  document.getElementById('metricas-box').style.cssText = '';
+  document.getElementById('total-label').textContent = trades.length + ' trades encontrados';
+
+  const tbody = document.getElementById('trades-body');
+  tbody.innerHTML = '';
+  trades.slice().reverse().forEach(t => {
+    const dt = t.datetime ? t.datetime.replace('T',' ').slice(0,19) : '--';
+    const sideClass = t.side === 'buy' ? 'badge-long' : 'badge-short';
+    const sideLabel = t.side === 'buy' ? 'BUY' : 'SELL';
+    const profitCls  = t.profit > 0 ? 'text-green-400' : t.profit < 0 ? 'text-red-400' : 'text-gray-400';
+    const profitFmt  = (t.profit > 0 ? '+' : '') + t.profit.toFixed(4);
+    const tradeSide  = (t.tradeSide || '').replace('_', ' ');
+    const shortTrade = t.tradeId ? t.tradeId.slice(-8) : '--';
+    const shortOrder = t.orderId ? t.orderId.slice(-8) : '--';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="font-mono text-xs text-gray-400 whitespace-nowrap">${dt}</td>
+      <td class="text-xs text-gray-400">${t.symbol}</td>
+      <td><span class="${sideClass}">${sideLabel}</span></td>
+      <td class="text-xs text-gray-400">${tradeSide}</td>
+      <td class="font-mono">$${t.price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td class="font-mono text-gray-300">${t.amount.toFixed(6)}</td>
+      <td class="font-mono text-gray-300">$${t.cost.toFixed(4)}</td>
+      <td class="font-mono text-red-400">-$${t.fee.toFixed(6)}</td>
+      <td class="font-mono font-bold ${profitCls}">$${profitFmt}</td>
+      <td class="text-xs text-gray-500">${t.takerOrMaker || '--'}</td>
+      <td class="font-mono text-xs text-gray-600" title="${t.tradeId}">…${shortTrade}</td>
+      <td class="font-mono text-xs text-gray-600" title="${t.orderId}">…${shortOrder}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  show('table-box');
+}
+
+function exportarCSV() {
+  if (!_trades.length) return;
+  const headers = ['datetime','symbol','side','tradeSide','price','amount','cost','fee','profit','takerOrMaker','tradeId','orderId'];
+  const rows = _trades.slice().reverse().map(t =>
+    headers.map(h => {
+      const v = t[h];
+      if (typeof v === 'string' && v.includes(',')) return `"${v}"`;
+      return v ?? '';
+    }).join(',')
+  );
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `trades_${document.getElementById('since').value}_${document.getElementById('until').value}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+{% endblock %}

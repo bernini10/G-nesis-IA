@@ -1,0 +1,16 @@
+[Unit]
+Description=Gênesis IA — Web Dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/web
+ExecStart=/usr/bin/python3 -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 2
+Restart=always
+RestartSec=5
+StandardOutput=append:/root/logs/web.log
+StandardError=append:/root/logs/web.log
+
+[Install]
+WantedBy=multi-user.target

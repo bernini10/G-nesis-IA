@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Admin — Gênesis IA{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold">Painel Admin</h1>
+  <span class="text-gray-500 text-sm">{{ users|length }} usuários · {{ total_trades }} trades · PnL total: <span class="{% if total_pnl >= 0 %}text-green-400{% else %}text-red-400{% endif %}">${{ '{:+.4f}'.format(total_pnl) }}</span></span>
+</div>
+
+<div class="card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full table-dark">
+      <thead><tr>
+        <th>ID</th><th>Nome</th><th>E-mail</th><th>Cadastro</th>
+        <th>Bot</th><th>Status</th><th>Admin</th><th>Ações</th>
+      </tr></thead>
+      <tbody>
+        {% for u in users %}
+        {% set cfg = cfg_map.get(u.id) %}
+        {% set run = running.get(u.id, False) %}
+        <tr>
+          <td class="text-gray-500">#{{ u.id }}</td>
+          <td class="font-medium">{{ u.name }}</td>
+          <td class="text-gray-400 text-sm">{{ u.email }}</td>
+          <td class="text-gray-500 text-xs">{{ u.created_at.strftime('%d/%m/%Y') }}</td>
+          <td>
+            {% if run %}
+            <span class="flex items-center gap-1 text-green-400 text-xs font-semibold">
+              <span class="w-2 h-2 rounded-full bg-green-400"></span> Rodando
+            </span>
+            {% else %}
+            <span class="text-gray-600 text-xs">Parado</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_active %}
+            <span class="badge-win">Ativo</span>
+            {% else %}
+            <span class="badge-loss">Inativo</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_admin %}<span class="text-yellow-400 text-xs font-bold">ADMIN</span>
+            {% else %}<span class="text-gray-600 text-xs">—</span>{% endif %}
+          </td>
+          <td>
+            <div class="flex gap-2 flex-wrap">
+              {% if u.id != admin.id %}
+              <form method="post" action="/admin/user/{{ u.id }}/toggle">
+                <button class="px-2 py-1 text-xs rounded border border-gray-700 hover:bg-gray-800 transition">
+                  {% if u.is_active %}Desativar{% else %}Ativar{% endif %}
+                </button>
+              </form>
+              {% if run %}
+              <form method="post" action="/admin/user/{{ u.id }}/stop_bot">
+                <button class="px-2 py-1 text-xs rounded border border-red-900 text-red-400 hover:bg-red-950 transition">Parar bot</button>
+              </form>
+              {% endif %}
+              <form method="post" action="/admin/user/{{ u.id }}/make_admin">
+                <button class="px-2 py-1 text-xs rounded border border-gray-700 hover:bg-gray-800 transition">
+                  {% if u.is_admin %}Remover admin{% else %}Tornar admin{% endif %}
+                </button>
+              </form>
+              {% else %}
+              <span class="text-xs text-gray-600">—</span>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

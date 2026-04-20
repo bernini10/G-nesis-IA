@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Gênesis IA — Trading Algorítmico com Física</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body{background:#0a0e1a;color:#e2e8f0;font-family:'Inter',sans-serif;}
+    .gradient-text{background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .card{background:#111827;border:1px solid #1f2937;border-radius:12px;}
+    .btn-primary{background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;border-radius:8px;padding:12px 28px;font-weight:700;font-size:1rem;transition:opacity .2s;}
+    .btn-primary:hover{opacity:.85;}
+    .metric{text-align:center;padding:20px;}
+    .metric .val{font-size:2rem;font-weight:800;color:#60a5fa;}
+    .metric .lab{font-size:.8rem;color:#64748b;margin-top:4px;}
+  </style>
+</head>
+<body>
+<!-- Hero -->
+<div class="min-h-screen flex flex-col">
+  <nav class="px-8 py-4 flex items-center justify-between border-b border-gray-800">
+    <span class="font-bold text-xl flex items-center gap-2"><span class="text-blue-400">⬡</span> Gênesis IA</span>
+    <div class="flex gap-3">
+      <a href="/login" class="px-5 py-2 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition font-medium">Entrar</a>
+      <a href="/register" class="btn-primary">Começar grátis</a>
+    </div>
+  </nav>
+
+  <div class="flex-1 flex items-center justify-center px-6 py-20 text-center">
+    <div class="max-w-3xl">
+      <div class="inline-block px-4 py-1 rounded-full text-sm font-semibold mb-6" style="background:#1e3a5f;color:#93c5fd;">
+        ⚡ Baseado em leis físicas determinísticas
+      </div>
+      <h1 class="text-5xl md:text-6xl font-black mb-6 leading-tight">
+        Trading algorítmico<br/><span class="gradient-text">com física quântica</span>
+      </h1>
+      <p class="text-xl text-gray-400 mb-10 max-w-xl mx-auto">
+        O Gênesis IA aplica leis da física ao mercado de criptomoedas. 6 anos de backtest validado, operando ao vivo 24/7 com sua conta.
+      </p>
+      <div class="flex gap-4 justify-center flex-wrap">
+        <a href="/register" class="btn-primary">Criar conta gratuita →</a>
+        <a href="#resultados" class="px-7 py-3 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition font-semibold">Ver resultados</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Métricas -->
+<div id="resultados" class="py-16 px-6 border-t border-gray-800">
+  <div class="max-w-5xl mx-auto">
+    <h2 class="text-3xl font-bold text-center mb-3">Resultados Validados</h2>
+    <p class="text-center text-gray-400 mb-10">BTC/USDT · 6 anos (2020-2025) · 4.861 trades</p>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="card metric"><div class="val">64.25%</div><div class="lab">Win Rate</div></div>
+      <div class="card metric"><div class="val">9.10</div><div class="lab">Sharpe Ratio</div></div>
+      <div class="card metric"><div class="val">3.06</div><div class="lab">Profit Factor</div></div>
+      <div class="card metric"><div class="val">6.17%</div><div class="lab">Max Drawdown</div></div>
+      <div class="card metric"><div class="val">2.2/dia</div><div class="lab">Trades/dia</div></div>
+      <div class="card metric"><div class="val">70.56</div><div class="lab">Calmar Ratio</div></div>
+      <div class="card metric"><div class="val">6/6</div><div class="lab">Anos positivos</div></div>
+      <div class="card metric"><div class="val">9/9</div><div class="lab">Ativos positivos</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Como funciona -->
+<div class="py-16 px-6">
+  <div class="max-w-4xl mx-auto">
+    <h2 class="text-3xl font-bold text-center mb-10">Como funciona</h2>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="card p-6 text-center">
+        <div class="text-4xl mb-4">🔑</div>
+        <h3 class="font-bold text-lg mb-2">1. Conecte sua exchange</h3>
+        <p class="text-gray-400 text-sm">Adicione suas API keys da Bitget com permissão de trading. Suas chaves ficam criptografadas.</p>
+      </div>
+      <div class="card p-6 text-center">
+        <div class="text-4xl mb-4">⚙️</div>
+        <h3 class="font-bold text-lg mb-2">2. Configure o bot</h3>
+        <p class="text-gray-400 text-sm">Defina alavancagem, alocação por trade e limite de drawdown diário conforme seu perfil.</p>
+      </div>
+      <div class="card p-6 text-center">
+        <div class="text-4xl mb-4">📈</div>
+        <h3 class="font-bold text-lg mb-2">3. Bot opera 24/7</h3>
+        <p class="text-gray-400 text-sm">O bot aplica a Lei da Divergência de Fases a cada vela de 15m, acompanhe tudo em tempo real.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CTA Final -->
+<div class="py-20 px-6 text-center border-t border-gray-800">
+  <h2 class="text-4xl font-black mb-4">Pronto para começar?</h2>
+  <p class="text-gray-400 mb-8">Crie sua conta, conecte sua exchange e o bot começa a operar em minutos.</p>
+  <a href="/register" class="btn-primary text-lg">Criar conta gratuita →</a>
+  <p class="text-xs text-gray-600 mt-6">⚠️ Trading envolve risco de perda. Resultados passados não garantem resultados futuros.</p>
+</div>
+</body>
+</html>

@@ -20,4 +20,11 @@ build/
 *.egg-info/
 .DS_Store
 Thumbs.db
-s
+# Sensitive / runtime files
+genesis.db
+web/genesis.db
+logs/
+*.csv
+.config/
+sinais_singularidade.csv
+trades_divergencia_1h15m.csv

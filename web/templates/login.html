@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Login — Gênesis IA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{background:#0a0e1a;color:#e2e8f0;font-family:'Inter',sans-serif;}</style>
+</head>
+<body class="min-h-screen flex items-center justify-center px-4">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-8">
+      <a href="/" class="text-2xl font-black flex items-center justify-center gap-2">
+        <span class="text-blue-400">⬡</span> Gênesis IA
+      </a>
+      <p class="text-gray-400 mt-2 text-sm">Acesse seu dashboard</p>
+    </div>
+    <div style="background:#111827;border:1px solid #1f2937;border-radius:12px;padding:32px;">
+      {% if error %}
+      <div class="mb-4 px-4 py-3 rounded-lg text-sm font-medium" style="background:#450a0a;color:#fca5a5;border:1px solid #7f1d1d;">
+        {{ error }}
+      </div>
+      {% endif %}
+      <form method="post" action="/login" class="flex flex-col gap-4">
+        <div>
+          <label class="block text-sm text-gray-400 mb-1">E-mail</label>
+          <input name="email" type="email" required placeholder="seu@email.com"
+            style="background:#1f2937;border:1px solid #374151;color:#e2e8f0;border-radius:8px;padding:10px 14px;width:100%;"
+            class="focus:outline-none focus:border-blue-500"/>
+        </div>
+        <div>
+          <label class="block text-sm text-gray-400 mb-1">Senha</label>
+          <input name="password" type="password" required placeholder="••••••••"
+            style="background:#1f2937;border:1px solid #374151;color:#e2e8f0;border-radius:8px;padding:10px 14px;width:100%;"
+            class="focus:outline-none focus:border-blue-500"/>
+        </div>
+        <button type="submit"
+          style="background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;border-radius:8px;padding:12px;font-weight:700;width:100%;margin-top:8px;">
+          Entrar
+        </button>
+      </form>
+      <p class="text-center text-sm text-gray-500 mt-5">
+        Não tem conta? <a href="/register" class="text-blue-400 hover:underline">Criar conta</a>
+      </p>
+    </div>
+  </div>
+</body></html>

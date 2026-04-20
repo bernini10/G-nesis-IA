@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Configurações — Gênesis IA{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">Configurações</h1>
+
+{% if success %}
+<div class="mb-5 px-4 py-3 rounded-lg text-sm font-medium" style="background:#14532d;color:#86efac;border:1px solid #166534;">✓ {{ success }}</div>
+{% endif %}
+{% if error %}
+<div class="mb-5 px-4 py-3 rounded-lg text-sm font-medium" style="background:#450a0a;color:#fca5a5;border:1px solid #7f1d1d;">✗ {{ error }}</div>
+{% endif %}
+
+<div class="grid md:grid-cols-2 gap-6">
+
+  <!-- API Keys da Exchange -->
+  <div class="card p-6">
+    <div class="flex items-center gap-2 mb-5">
+      <span class="text-2xl">🔑</span>
+      <div>
+        <h2 class="font-bold text-lg">Credenciais da Exchange</h2>
+        <p class="text-xs text-gray-500">Criptografadas com AES-256 — nunca exibidas após salvas</p>
+      </div>
+    </div>
+    {% if has_creds %}
+    <div class="mb-4 px-3 py-2 rounded text-sm" style="background:#1e3a5f;color:#93c5fd;border:1px solid #1e40af;">
+      ✓ Credenciais configuradas — Exchange: {{ cred.exchange }}
+    </div>
+    {% endif %}
+    <form method="post" action="/settings/credentials" class="flex flex-col gap-4">
+      <div>
+        <label class="text-sm text-gray-400 mb-1 block">Exchange</label>
+        <select name="exchange" class="input-dark">
+          <option value="bitget" {% if cred and cred.exchange == 'bitget' %}selected{% endif %}>Bitget</option>
+          <option value="bybit" {% if cred and cred.exchange == 'bybit' %}selected{% endif %}>Bybit</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-sm text-gray-400 mb-1 block">API Key</label>
+        <input type="text" name="api_key" class="input-dark" placeholder="{% if has_creds %}••••••••••••••••{% else %}Cole sua API Key{% endif %}" {% if not has_creds %}required{% endif %}/>
+      </div>
+      <div>
+        <label class="text-sm text-gray-400 mb-1 block">Secret Key</label>
+        <input type="password" name="secret" class="input-dark" placeholder="{% if has_creds %}••••••••••••••••{% else %}Cole sua Secret Key{% endif %}" {% if not has_creds %}required{% endif %}/>
+      </div>
+      <div>
+        <label class="text-sm text-gray-400 mb-1 block">Passphrase <span class="text-gray-600">(Bitget)</span></label>
+        <input type="password" name="passphrase" class="input-dark" placeholder="Sua passphrase"/>
+      </div>
+      <button type="submit" class="btn-primary w-full mt-1">Salvar credenciais</button>
+    </form>
+  </div>
+
+  <!-- Configuração do Bot -->
+  <div class="card p-6">
+    <div class="flex items-center gap-2 mb-5">
+      <span class="text-2xl">⚙️</span>
+      <div>
+        <h2 class="font-bold text-lg">Configuração do Bot</h2>
+        <p class="text-xs text-gray-500">Parâmetros de operação — salvos imediatamente</p>
+      </div>
+    </div>
+    <form method="post" action="/settings/bot" class="flex flex-col gap-4">
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-400 mb-1 block">Símbolo</label>
+          <input type="text" name="symbol" value="{{ cfg.symbol if cfg else 'BTC/USDT:USDT' }}" class="input-dark"/>
+        </div>
+        <div>
+          <label class="text-sm text-gray-400 mb-1 block">Alavancagem</label>
+          <input type="number" name="leverage" min="1" max="20" value="{{ cfg.leverage if cfg else 5 }}" class="input-dark"/>
+          <span class="text-xs text-gray-600">máx. 20x</span>
+        </div>
+        <div>
+          <label class="text-sm text-gray-400 mb-1 block">Alocação por trade</label>
+          <input type="number" name="allocation" min="0.05" max="1.0" step="0.05" value="{{ cfg.allocation if cfg else 0.4 }}" class="input-dark"/>
+          <span class="text-xs text-gray-600">0.05 a 1.0 (40% = 0.40)</span>
+        </div>
+        <div>
+          <label class="text-sm text-gray-400 mb-1 block">DD Stop diário</label>
+          <input type="number" name="dd_stop" min="0.01" max="0.50" step="0.01" value="{{ cfg.dd_stop if cfg else 0.05 }}" class="input-dark"/>
+          <span class="text-xs text-gray-600">5% = 0.05</span>
+        </div>
+        <div>
+          <label class="text-sm text-gray-400 mb-1 block">MA Window (âncora)</label>
+          <input type="number" name="ma_win" min="10" max="200" value="{{ cfg.ma_win if cfg else 50 }}" class="input-dark"/>
+        </div>
+        <div>
+          <label class="text-sm text-gray-400 mb-1 block">TF Âncora / Exec</label>
+          <div class="flex gap-2">
+            <select name="tf_ancora" class="input-dark">
+              <option value="1h" {% if not cfg or cfg.tf_ancora == '1h' %}selected{% endif %}>1h</option>
+              <option value="4h" {% if cfg and cfg.tf_ancora == '4h' %}selected{% endif %}>4h</option>
+            </select>
+            <select name="tf_exec" class="input-dark">
+              <option value="15m" {% if not cfg or cfg.tf_exec == '15m' %}selected{% endif %}>15m</option>
+              <option value="5m" {% if cfg and cfg.tf_exec == '5m' %}selected{% endif %}>5m</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary w-full mt-1">Salvar configurações</button>
+    </form>
+
+    <!-- Controle do Bot -->
+    <div class="mt-5 pt-4 border-t border-gray-800">
+      <h3 class="text-sm font-semibold text-gray-400 mb-3">Controle do Bot</h3>
+      <div class="flex gap-3">
+        {% if not running %}
+        <form method="post" action="/settings/bot/start" class="flex-1">
+          <button class="btn-success w-full">▶ Iniciar bot</button>
+        </form>
+        {% else %}
+        <form method="post" action="/settings/bot/stop" class="flex-1">
+          <button class="btn-danger w-full">⏹ Parar bot</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Trocar senha -->
+  <div class="card p-6">
+    <div class="flex items-center gap-2 mb-5">
+      <span class="text-2xl">🔒</span>
+      <h2 class="font-bold text-lg">Alterar Senha</h2>
+    </div>
+    <form method="post" action="/settings/password" class="flex flex-col gap-4">
+      <div>
+        <label class="text-sm text-gray-400 mb-1 block">Senha atual</label>
+        <input type="password" name="current" required class="input-dark" placeholder="••••••••"/>
+      </div>
+      <div>
+        <label class="text-sm text-gray-400 mb-1 block">Nova senha</label>
+        <input type="password" name="new_pass" required minlength="8" class="input-dark" placeholder="Mínimo 8 caracteres"/>
+      </div>
+      <div>
+        <label class="text-sm text-gray-400 mb-1 block">Confirmar nova senha</label>
+        <input type="password" name="confirm" required class="input-dark" placeholder="••••••••"/>
+      </div>
+      <button type="submit" class="btn-primary mt-1">Alterar senha</button>
+    </form>
+  </div>
+
+  <!-- Conta Exchange (live) -->
+  <div class="card p-6">
+    <div class="flex items-center gap-2 mb-5">
+      <span class="text-2xl">📊</span>
+      <div>
+        <h2 class="font-bold text-lg">Conta na Exchange</h2>
+        <p class="text-xs text-gray-500">Dados consultados diretamente via API</p>
+      </div>
+    </div>
+    <div id="exchange-data" class="text-gray-500 text-sm">Carregando...</div>
+    <div id="positions-data" class="mt-4"></div>
+    <button onclick="loadExchange()" class="mt-4 px-4 py-2 rounded border border-gray-700 text-sm hover:bg-gray-800 transition">↻ Atualizar</button>
+  </div>
+</div>
+
+<script>
+function loadExchange() {
+  document.getElementById('exchange-data').textContent = 'Consultando exchange...';
+  fetch('/api/exchange/balance').then(r=>r.json()).then(d => {
+    if (d.error) { document.getElementById('exchange-data').innerHTML = '<span class="text-red-400">'+d.error+'</span>'; return; }
+    document.getElementById('exchange-data').innerHTML = `
+      <div class="grid grid-cols-3 gap-3">
+        <div class="metric-card text-center p-3"><div class="text-lg font-bold text-white">$${d.total.toFixed(4)}</div><div class="text-xs text-gray-500">Total</div></div>
+        <div class="metric-card text-center p-3"><div class="text-lg font-bold text-green-400">$${d.free.toFixed(4)}</div><div class="text-xs text-gray-500">Livre</div></div>
+        <div class="metric-card text-center p-3"><div class="text-lg font-bold text-yellow-400">$${d.used.toFixed(4)}</div><div class="text-xs text-gray-500">Em uso</div></div>
+      </div>`;
+  });
+  fetch('/api/exchange/positions').then(r=>r.json()).then(d => {
+    if (d.error || !d.positions?.length) { document.getElementById('positions-data').innerHTML = '<p class="text-gray-600 text-sm mt-2">Sem posições abertas</p>'; return; }
+    const rows = d.positions.map(p => `
+      <tr>
+        <td>${p.symbol}</td>
+        <td><span class="${p.side === 'long' ? 'badge-long' : 'badge-short'}">${p.side.toUpperCase()}</span></td>
+        <td class="font-mono">${p.qty}</td>
+        <td class="font-mono">$${p.entry.toLocaleString()}</td>
+        <td class="font-mono ${p.pnl >= 0 ? 'text-green-400' : 'text-red-400'}">$${p.pnl.toFixed(4)}</td>
+        <td class="text-gray-500">${p.leverage}x</td>
+      </tr>`).join('');
+    document.getElementById('positions-data').innerHTML = `
+      <div class="mt-3"><div class="text-xs text-gray-500 mb-2">Posições abertas</div>
+      <table class="w-full table-dark"><thead><tr><th>Símbolo</th><th>Lado</th><th>Qty</th><th>Entrada</th><th>PnL</th><th>Alavancagem</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  });
+}
+loadExchange();
+</script>
+{% endblock %}
